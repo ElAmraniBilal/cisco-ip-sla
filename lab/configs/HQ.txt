@@ -1,0 +1,46 @@
+! ===== HQ : headquarters router (IP SLA responder + "server") =====
+! e0/0 -> ISP1   e0/1 -> ISP2   Lo0 = the server everyone uses
+hostname HQ
+no ip domain-lookup
+service timestamps log datetime msec
+!
+interface Loopback0
+ description "Server" 192.168.100.1
+ ip address 192.168.100.1 255.255.255.255
+interface Ethernet0/0
+ description to ISP1
+ ip address 10.1.1.2 255.255.255.252
+ no shutdown
+interface Ethernet0/1
+ description to ISP2
+ ip address 10.1.2.2 255.255.255.252
+ no shutdown
+!
+! --- answers UDP jitter probes (control protocol on UDP 1967) ---
+ip sla responder
+!
+! --- NTP master for the lab (stratum 3) ---
+ntp master 3
+!
+! --- return path must fail over too, otherwise replies are blackholed ---
+ip sla 1
+ icmp-echo 10.0.1.1 source-interface Ethernet0/0
+ frequency 5
+ timeout 1000
+ threshold 500
+ip sla schedule 1 life forever start-time now
+!
+track 1 ip sla 1 reachability
+ delay down 5 up 15
+!
+! pin the probe target to ISP1
+ip route 10.0.1.1 255.255.255.255 10.1.1.1
+! primary route back to the branch LAN, tracked
+ip route 192.168.10.0 255.255.255.0 10.1.1.1 track 1
+! floating backup via ISP2
+ip route 192.168.10.0 255.255.255.0 10.1.2.1 250
+! BR's WAN addresses (so BR-sourced pings/NTP get answers)
+ip route 10.0.1.0 255.255.255.252 10.1.1.1
+ip route 10.0.2.0 255.255.255.252 10.1.2.1
+!
+end

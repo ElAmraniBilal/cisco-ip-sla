@@ -1,0 +1,59 @@
+! ===== BR : branch router (IP SLA source) =====
+! e0/0 -> ISP1 (primary)   e0/1 -> ISP2 (backup)   e0/2 -> PC LAN
+! Paste in config mode:  enable  ->  configure terminal  -> paste
+hostname BR
+no ip domain-lookup
+service timestamps log datetime msec
+!
+interface Ethernet0/0
+ description to ISP1 (primary)
+ ip address 10.0.1.1 255.255.255.252
+ no shutdown
+interface Ethernet0/1
+ description to ISP2 (backup)
+ ip address 10.0.2.1 255.255.255.252
+ no shutdown
+interface Ethernet0/2
+ description Branch LAN
+ ip address 192.168.10.1 255.255.255.0
+ no shutdown
+!
+! --- clock: HQ is the NTP master (needed for one-way delay) ---
+ntp server 192.168.100.1
+!
+! --- IP SLA 1 : reachability probe, pinned to ISP1 ---
+! Target = HQ's ISP1-facing address. It only exists behind ISP1,
+! so after failover the probe can't "succeed through ISP2" and flap.
+ip sla 1
+ icmp-echo 10.1.1.2 source-interface Ethernet0/0
+ frequency 5
+ timeout 1000
+ threshold 500
+ip sla schedule 1 life forever start-time now
+!
+! --- IP SLA 2 : quality probe toward the server (needs responder on HQ) ---
+ip sla 2
+ udp-jitter 192.168.100.1 16384 num-packets 20 interval 20
+ tos 184
+ frequency 10
+ threshold 50
+ip sla schedule 2 life forever start-time now
+!
+! --- alert when average jitter stays above 30 ms for 2 probes in a row (clears under 15 ms) ---
+! 'consecutive 2' because 'immediate 20 10' fired on host CPU noise with no conditioning (dry run 2026-11-28).
+ip sla reaction-configuration 2 react jitterAvg action-type trapOnly threshold-type consecutive 2 threshold-value 30 15
+ip sla logging traps
+!
+! --- tracking: dampening so one lost probe doesn't trigger failover ---
+track 1 ip sla 1 reachability
+ delay down 5 up 15
+!
+! --- routing ---
+! pin the probe target to ISP1
+ip route 10.1.1.2 255.255.255.255 10.0.1.2
+! primary default (only while track 1 is Up)
+ip route 0.0.0.0 0.0.0.0 10.0.1.2 track 1
+! floating backup default (AD 250)
+ip route 0.0.0.0 0.0.0.0 10.0.2.2 250
+!
+end

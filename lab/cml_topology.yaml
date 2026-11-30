@@ -1,0 +1,412 @@
+annotations: []
+smart_annotations: []
+nodes:
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |-
+          ! ===== ISP1 =====
+          ! e0/0 -> BR   e0/1 -> HQ
+          hostname ISP1
+          no ip domain-lookup
+          service timestamps log datetime msec
+          interface Ethernet0/0
+           description to BR
+           ip address 10.0.1.2 255.255.255.252
+           no shutdown
+          interface Ethernet0/1
+           description to HQ
+           ip address 10.1.1.1 255.255.255.252
+           no shutdown
+          ip route 192.168.10.0 255.255.255.0 10.0.1.1
+          ip route 192.168.100.1 255.255.255.255 10.1.1.2
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n0
+    image_definition: null
+    label: "\tISP1"
+    node_definition: iol-xe
+    parameters: {}
+    priority: null
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags: []
+    x: 120
+    y: -80
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |-
+          ! ===== ISP2 =====
+          ! e0/0 -> BR   e0/1 -> HQ
+          hostname ISP2
+          no ip domain-lookup
+          service timestamps log datetime msec
+          interface Ethernet0/0
+           description to BR
+           ip address 10.0.2.2 255.255.255.252
+           no shutdown
+          interface Ethernet0/1
+           description to HQ
+           ip address 10.1.2.1 255.255.255.252
+           no shutdown
+          ip route 192.168.10.0 255.255.255.0 10.0.2.1
+          ip route 192.168.100.1 255.255.255.255 10.1.2.2
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n1
+    image_definition: null
+    label: ISP2
+    node_definition: iol-xe
+    parameters: {}
+    priority: null
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags: []
+    x: 120
+    y: 160
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |-
+          ! ===== HQ : headquarters router (IP SLA responder + "server") =====
+          ! e0/0 -> ISP1   e0/1 -> ISP2   Lo0 = the server everyone uses
+          hostname HQ
+          no ip domain-lookup
+          service timestamps log datetime msec
+          !
+          interface Loopback0
+           description "Server" 192.168.100.1
+           ip address 192.168.100.1 255.255.255.255
+          interface Ethernet0/0
+           description to ISP1
+           ip address 10.1.1.2 255.255.255.252
+           no shutdown
+          interface Ethernet0/1
+           description to ISP2
+           ip address 10.1.2.2 255.255.255.252
+           no shutdown
+          !
+          ! --- answers UDP jitter probes (control protocol on UDP 1967) ---
+          ip sla responder
+          !
+          ! --- NTP master for the lab (stratum 3) ---
+          ntp master 3
+          !
+          ! --- return path must fail over too, otherwise replies are blackholed ---
+          ip sla 1
+           icmp-echo 10.0.1.1 source-interface Ethernet0/0
+           frequency 5
+           timeout 1000
+           threshold 500
+          ip sla schedule 1 life forever start-time now
+          !
+          track 1 ip sla 1 reachability
+           delay down 5 up 15
+          !
+          ! pin the probe target to ISP1
+          ip route 10.0.1.1 255.255.255.255 10.1.1.1
+          ! primary route back to the branch LAN, tracked
+          ip route 192.168.10.0 255.255.255.0 10.1.1.1 track 1
+          ! floating backup via ISP2
+          ip route 192.168.10.0 255.255.255.0 10.1.2.1 250
+          ! BR's WAN addresses (so BR-sourced pings/NTP get answers)
+          ip route 10.0.1.0 255.255.255.252 10.1.1.1
+          ip route 10.0.2.0 255.255.255.252 10.1.2.1
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n2
+    image_definition: null
+    label: HQ
+    node_definition: iol-xe
+    parameters: {}
+    priority: null
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags: []
+    x: 360
+    y: 40
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |-
+          ! ===== BR : branch router (IP SLA source) =====
+          ! e0/0 -> ISP1 (primary)   e0/1 -> ISP2 (backup)   e0/2 -> PC LAN
+          ! Paste in config mode:  enable  ->  configure terminal  -> paste
+          hostname BR
+          no ip domain-lookup
+          service timestamps log datetime msec
+          !
+          interface Ethernet0/0
+           description to ISP1 (primary)
+           ip address 10.0.1.1 255.255.255.252
+           no shutdown
+          interface Ethernet0/1
+           description to ISP2 (backup)
+           ip address 10.0.2.1 255.255.255.252
+           no shutdown
+          interface Ethernet0/2
+           description Branch LAN
+           ip address 192.168.10.1 255.255.255.0
+           no shutdown
+          !
+          ! --- clock: HQ is the NTP master (needed for one-way delay) ---
+          ntp server 192.168.100.1
+          !
+          ! --- IP SLA 1 : reachability probe, pinned to ISP1 ---
+          ! Target = HQ's ISP1-facing address. It only exists behind ISP1,
+          ! so after failover the probe can't "succeed through ISP2" and flap.
+          ip sla 1
+           icmp-echo 10.1.1.2 source-interface Ethernet0/0
+           frequency 5
+           timeout 1000
+           threshold 500
+          ip sla schedule 1 life forever start-time now
+          !
+          ! --- IP SLA 2 : quality probe toward the server (needs responder on HQ) ---
+          ip sla 2
+           udp-jitter 192.168.100.1 16384 num-packets 20 interval 20
+           tos 184
+           frequency 10
+           threshold 50
+          ip sla schedule 2 life forever start-time now
+          !
+          ! --- alert when average jitter goes above 20 ms (back to normal under 10 ms) ---
+          ! (keyword order as documented: action-type, threshold-type, threshold-value.
+          !  If IOL rejects it, type it with '?' step by step and note what it accepts.)
+          ip sla reaction-configuration 2 react jitterAvg action-type trapOnly threshold-type immediate threshold-value 20 10
+          ip sla logging traps
+          !
+          ! --- tracking: dampening so one lost probe doesn't trigger failover ---
+          track 1 ip sla 1 reachability
+           delay down 5 up 15
+          !
+          ! --- routing ---
+          ! pin the probe target to ISP1
+          ip route 10.1.1.2 255.255.255.255 10.0.1.2
+          ! primary default (only while track 1 is Up)
+          ip route 0.0.0.0 0.0.0.0 10.0.1.2 track 1
+          ! floating backup default (AD 250)
+          ip route 0.0.0.0 0.0.0.0 10.0.2.2 250
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n3
+    image_definition: null
+    label: BR
+    node_definition: iol-xe
+    parameters: {}
+    priority: null
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags: []
+    x: -120
+    y: 40
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |-
+          # this is a shell script which will be sourced at boot
+          hostname PC
+          # configurable user account
+          USERNAME=cisco
+          PASSWORD=cisco
+          ip link set eth0 up
+          ip addr add 192.168.10.10/24 dev eth0
+          ip route add default via 192.168.10.1
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n4
+    image_definition: null
+    label: PC
+    node_definition: alpine
+    parameters: {}
+    priority: null
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags: []
+    x: -360
+    y: 40
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+links:
+  - id: l0
+    n1: n3
+    n2: n0
+    i1: i1
+    i2: i1
+    conditioning: {}
+    label: "BR-Ethernet0/0<->\tISP1-Ethernet0/0"
+  - id: l1
+    n1: n3
+    n2: n1
+    i1: i2
+    i2: i1
+    conditioning: {}
+    label: BR-Ethernet0/1<->ISP2-Ethernet0/0
+  - id: l2
+    n1: n3
+    n2: n4
+    i1: i3
+    i2: i0
+    conditioning: {}
+    label: BR-Ethernet0/2<->PC-eth0
+  - id: l3
+    n1: n0
+    n2: n2
+    i1: i2
+    i2: i1
+    conditioning:
+      latency: 80
+      enabled: false
+    label: "\tISP1-Ethernet0/1<->HQ-Ethernet0/0"
+  - id: l4
+    n1: n1
+    n2: n2
+    i1: i2
+    i2: i2
+    conditioning: {}
+    label: ISP2-Ethernet0/1<->HQ-Ethernet0/1
+lab:
+  description: ''
+  notes: ''
+  title: ' IPSLA-Maquette'
+  node_staging:
+    enabled: false
+    start_remaining: true
+    abort_on_failure: false
+  version: 0.3.2

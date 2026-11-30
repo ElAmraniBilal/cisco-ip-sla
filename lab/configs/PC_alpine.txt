@@ -1,0 +1,11 @@
+# ===== PC : Alpine node (auxiliary node, doesn't use one of the 5 router slots) =====
+# Put this in the Alpine node's CONFIG tab in CML before starting it,
+# or type it in the console after boot (as root).
+hostname PC
+ip link set eth0 up
+ip addr add 192.168.10.10/24 dev eth0
+ip route add default via 192.168.10.1
+
+# During the demo (continuous ping to the server, 1 per second):
+#   ping 192.168.100.1
+# The gap in icmp_seq numbers = how many seconds of outage.

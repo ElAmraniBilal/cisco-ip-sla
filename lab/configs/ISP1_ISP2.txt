@@ -1,0 +1,36 @@
+! ===== ISP1 =====
+! e0/0 -> BR   e0/1 -> HQ
+hostname ISP1
+no ip domain-lookup
+service timestamps log datetime msec
+interface Ethernet0/0
+ description to BR
+ ip address 10.0.1.2 255.255.255.252
+ no shutdown
+interface Ethernet0/1
+ description to HQ
+ ip address 10.1.1.1 255.255.255.252
+ no shutdown
+ip route 192.168.10.0 255.255.255.0 10.0.1.1
+ip route 192.168.100.1 255.255.255.255 10.1.1.2
+end
+
+
+! ===== ISP2 =====
+! e0/0 -> BR   e0/1 -> HQ
+hostname ISP2
+no ip domain-lookup
+service timestamps log datetime msec
+interface Ethernet0/0
+ description to BR
+ ip address 10.0.2.2 255.255.255.252
+ no shutdown
+interface Ethernet0/1
+ description to HQ
+ ip address 10.1.2.1 255.255.255.252
+ no shutdown
+ip route 192.168.10.0 255.255.255.0 10.0.2.1
+ip route 192.168.100.1 255.255.255.255 10.1.2.2
+end
+! Note: ISP2 deliberately has NO route to 10.1.1.0/30 (ISP1's network).
+! That's what stops BR's pinned probe from "succeeding" via ISP2.
